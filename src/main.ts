@@ -1,60 +1,50 @@
-import './style.css'
-import heroImg from './assets/hero.png'
-import typescriptLogo from './assets/typescript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.ts'
+import './style.css';
+import { SceneManager } from './core/SceneManager';
+import { HeightmapTerrain } from './terrain/HeightmapTerrain';
+import { DebugCube } from './objects/DebugCube';
 
-document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${typescriptLogo}" class="framework" alt="TypeScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.ts</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+async function main(): Promise<void> {
+  const viewport = document.querySelector<HTMLElement>('#viewport');
+  if (!viewport) {
+    throw new Error('Missing #viewport element.');
+  }
 
-<div class="ticks"></div>
+  const app = new SceneManager(viewport);
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://www.typescriptlang.org" target="_blank">
-          <img class="button-icon" src="${typescriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+  try {
+    const terrain = await HeightmapTerrain.fromUrl('/terrain/heightmap.txt', {
+      cellSize: 2,
+      heightScale: 2.8,
+      heightOffset: 0,
+    });
+    app.scene.add(terrain.mesh);
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+    const cube = new DebugCube(2.5);
+    cube.placeOnGround(0, 0, terrain.getHeightAt(0, 0));
+    app.scene.add(cube.mesh);
+  } catch (error) {
+    console.error('Scene setup failed:', error);
+    showError(viewport, error);
+  }
+}
 
-setupCounter(document.querySelector<HTMLButtonElement>('#counter')!)
+function showError(container: HTMLElement, error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  const element = document.createElement('div');
+  element.style.cssText = [
+    'position:absolute',
+    'left:20px',
+    'bottom:20px',
+    'max-width:560px',
+    'padding:12px 16px',
+    'border:1px solid #b84d4d',
+    'border-radius:8px',
+    'background:#321d22',
+    'color:#ffd9d9',
+    'font:13px/1.5 system-ui,sans-serif',
+  ].join(';');
+  element.textContent = `Could not create the scene: ${message}`;
+  container.appendChild(element);
+}
+
+void main();
