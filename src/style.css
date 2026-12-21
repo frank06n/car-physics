@@ -1,31 +1,66 @@
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #e8eef2;
-  background: #101820;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+	font-family:
+		Inter,
+		ui-sans-serif,
+		system-ui,
+		-apple-system,
+		BlinkMacSystemFont,
+		'Segoe UI',
+		sans-serif;
+	color: #e8eef2;
+	background: #101820;
+	font-synthesis: none;
+	text-rendering: optimizeLegibility;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
 }
 
-* { box-sizing: border-box; }
-html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-#viewport { position: absolute; inset: 0; }
-#viewport canvas { display: block; width: 100%; height: 100%; }
+* {
+	box-sizing: border-box;
+}
+html,
+body,
+#app {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+}
+#viewport {
+	position: absolute;
+	inset: 0;
+}
+#viewport canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
 
 .hud {
-  position: absolute;
-  top: 18px;
-  left: 20px;
-  z-index: 2;
-  pointer-events: none;
-  padding: 12px 15px;
-  border: 1px solid rgb(255 255 255 / 13%);
-  border-radius: 9px;
-  background: rgb(10 18 24 / 68%);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+	position: absolute;
+	top: 18px;
+	left: 20px;
+	z-index: 2;
+	pointer-events: none;
+	padding: 12px 15px;
+	border: 1px solid rgb(255 255 255 / 13%);
+	border-radius: 9px;
+	background: rgb(10 18 24 / 68%);
+	backdrop-filter: blur(8px);
+	box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
 }
-.hud__title { font-size: 12px; font-weight: 750; letter-spacing: 0.13em; }
-.hud__subtitle { margin-top: 5px; color: #aab9c3; font-size: 11px; }
-.hud__help { margin-top: 10px; color: #80939f; font-size: 10px; }
+.hud__title {
+	font-size: 12px;
+	font-weight: 750;
+	letter-spacing: 0.13em;
+}
+.hud__subtitle {
+	margin-top: 5px;
+	color: #aab9c3;
+	font-size: 11px;
+}
+.hud__help {
+	margin-top: 10px;
+	color: #80939f;
+	font-size: 10px;
+}
