@@ -95,6 +95,7 @@ export class TireSystem {
 			if (this.tireForward.lengthSq() < 1e-6) {
 				continue;
 			}
+            this.tireForward.normalize();
 			this.tireRight.crossVectors(this.tireForward, state.contactNormal).normalize();
 
 			// 3. Contact-patch velocity decomposed into longitudinal and lateral speeds
