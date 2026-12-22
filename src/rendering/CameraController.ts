@@ -4,6 +4,8 @@ export class CameraController {
 	public position = new THREE.Vector3(10, 8, 10);
 	public quaternion = new THREE.Quaternion();
 
+	private readonly lookMatrix = new THREE.Matrix4();
+
 	constructor(private camera: THREE.PerspectiveCamera) {
 		// Initial orientation: look at origin
 		this.lookAt(new THREE.Vector3(0, 0, 0));
@@ -22,13 +24,10 @@ export class CameraController {
 		this.apply();
 	}
 
-	// Look at a world-space point
+	// Look at a world-space point (camera convention: -Z faces target)
 	lookAt(target: THREE.Vector3) {
-		const temp = new THREE.Object3D();
-		temp.position.copy(this.position);
-		temp.lookAt(target);
-
-		this.quaternion.copy(temp.quaternion);
+		this.lookMatrix.lookAt(this.position, target, this.camera.up);
+		this.quaternion.setFromRotationMatrix(this.lookMatrix);
 		this.apply();
 	}
 

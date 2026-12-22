@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 
-/** Owns the Three.js scene, camera, renderer, controls, and render loop. */
+/** Owns the Three.js scene, camera, renderer, and resize handling. */
 export class SceneManager {
 	readonly scene: THREE.Scene;
 	readonly camera: THREE.PerspectiveCamera;
 	readonly renderer: THREE.WebGLRenderer;
 
 	private readonly container: HTMLElement;
-	private animationFrameId = 0;
 
 	constructor(container: HTMLElement) {
 		this.container = container;
@@ -38,7 +37,6 @@ export class SceneManager {
 		this.addHelpers();
 
 		window.addEventListener('resize', this.handleResize);
-		this.animate();
 	}
 
 	private addLights(): void {
@@ -77,13 +75,11 @@ export class SceneManager {
 		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 	};
 
-	private animate = (): void => {
-		this.animationFrameId = requestAnimationFrame(this.animate);
+	render(): void {
 		this.renderer.render(this.scene, this.camera);
-	};
+	}
 
 	dispose(): void {
-		cancelAnimationFrame(this.animationFrameId);
 		window.removeEventListener('resize', this.handleResize);
 		this.renderer.dispose();
 		this.container.removeChild(this.renderer.domElement);

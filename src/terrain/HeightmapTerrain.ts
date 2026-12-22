@@ -9,6 +9,17 @@ export interface HeightmapTerrainOptions {
 	heightOffset?: number;
 }
 
+export interface HeightfieldData {
+	/** Number of cell subdivisions along +Z (rows - 1). */
+	nrows: number;
+	/** Number of cell subdivisions along +X (columns - 1). */
+	ncols: number;
+	/** World-space heights in column-major order: heights[col * rows + row]. */
+	heights: Float32Array;
+	/** Total world-space extents of the heightfield centered at (0, 0, 0). */
+	scale: { x: number; y: number; z: number };
+}
+
 /** A heightmap-backed terrain mesh. Grid rows map to +Z; columns map to +X. */
 export class HeightmapTerrain {
 	readonly mesh: THREE.Mesh;
@@ -169,5 +180,33 @@ export class HeightmapTerrain {
 		geometry.computeVertexNormals();
 		geometry.computeBoundingSphere();
 		return geometry;
+	}
+
+	/**
+	 * Export height samples in column-major order for physics heightfield colliders.
+	 * Matches createGeometry(): columns map to +X, rows map to +Z, centered at origin.
+	 */
+	getHeightfieldData(): HeightfieldData {
+		const heights = new Float32Array(this.rows * this.columns);
+
+		for (let column = 0; column < this.columns; column += 1) {
+			for (let row = 0; row < this.rows; row += 1) {
+				heights[column * this.rows + row] = this.toWorldHeight(this.heights[row][column]);
+			}
+		}
+
+		const nrows = this.rows - 1;
+		const ncols = this.columns - 1;
+
+		return {
+			nrows,
+			ncols,
+			heights,
+			scale: {
+				x: ncols * this.cellSize,
+				y: 1,
+				z: nrows * this.cellSize,
+			},
+		};
 	}
 }

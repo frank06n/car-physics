@@ -1,5 +1,6 @@
 export class InputManager {
 	private keys = new Set<string>();
+	private pointerLocked = false;
 
 	private mouse = {
 		x: 0,
@@ -19,6 +20,7 @@ export class InputManager {
 		window.addEventListener('mouseup', this.onMouseUp);
 		this.element.addEventListener('wheel', this.onWheel);
 		window.addEventListener('blur', this.clear);
+		document.addEventListener('pointerlockchange', this.onPointerLockChange);
 	}
 
 	// Keyboard
@@ -33,6 +35,23 @@ export class InputManager {
 	isKeyDown(key: string): boolean {
 		return this.keys.has(key);
 	}
+
+	// Pointer lock (modern-game free mouse look)
+	requestPointerLock(): void {
+		if (!this.pointerLocked) {
+			this.element.requestPointerLock?.();
+		}
+	}
+
+	isPointerLocked(): boolean {
+		return this.pointerLocked;
+	}
+
+	private onPointerLockChange = () => {
+		this.pointerLocked = document.pointerLockElement === this.element;
+		this.mouse.deltaX = 0;
+		this.mouse.deltaY = 0;
+	};
 
 	// Mouse movement
 	private onMouseMove = (e: MouseEvent) => {
@@ -97,5 +116,6 @@ export class InputManager {
 		window.removeEventListener('mouseup', this.onMouseUp);
 		this.element.removeEventListener('wheel', this.onWheel);
 		window.removeEventListener('blur', this.clear);
+		document.removeEventListener('pointerlockchange', this.onPointerLockChange);
 	}
 }
