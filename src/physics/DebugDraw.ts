@@ -20,6 +20,30 @@ export interface DebugSphereCommand {
 	channel: string;
 }
 
+export type DebugTableValue = number | string | boolean | null | undefined;
+export type DebugTableRowData = Record<string, DebugTableValue>;
+export type DebugTableData =
+	DebugTableRowData | Record<string, DebugTableRowData> | readonly DebugTableRowData[];
+
+export interface DebugTextCommand {
+	text: string;
+	color: number;
+	channel: string;
+}
+
+export interface DebugTableRow {
+	key: string;
+	values: DebugTableRowData;
+}
+
+export interface DebugTableCommand {
+	title: string;
+	kind: 'kv' | 'grid';
+	kvData: DebugTableRowData | null;
+	rows: DebugTableRow[];
+	channel: string;
+}
+
 /**
  * Pure physics-side debug gizmo recorder.
  * Uses reusable object pools so logging at 120 Hz avoids GC churn.
@@ -29,9 +53,14 @@ export class DebugDraw {
 
 	readonly lines: DebugLineCommand[] = [];
 	readonly spheres: DebugSphereCommand[] = [];
+	readonly texts: DebugTextCommand[] = [];
+	readonly tables: DebugTableCommand[] = [];
 
 	private _lineCount = 0;
 	private _sphereCount = 0;
+	private _textCount = 0;
+	private _tableCount = 0;
+	private readonly activeGridTables = new Map<string, DebugTableCommand>();
 
 	get lineCount(): number {
 		return this._lineCount;
@@ -41,10 +70,21 @@ export class DebugDraw {
 		return this._sphereCount;
 	}
 
+	get textCount(): number {
+		return this._textCount;
+	}
+
+	get tableCount(): number {
+		return this._tableCount;
+	}
+
 	/** O(1) reset; call right before running a physics step. */
 	clear(): void {
 		this._lineCount = 0;
 		this._sphereCount = 0;
+		this._textCount = 0;
+		this._tableCount = 0;
+		this.activeGridTables.clear();
 	}
 
 	addLine(start: Vec3, end: Vec3, color = 0xffffff, channel = 'default'): void {
@@ -246,5 +286,111 @@ export class DebugDraw {
 		cmd.color = color;
 		cmd.channel = channel;
 		this._lineCount += 1;
+	}
+
+	/** Display a line of text in the debug HUD overlay. */
+	addText(text: string, color = 0xe8eef5, channel = 'default'): void {
+		if (!this.enabled) return;
+
+		let cmd = this.texts[this._textCount];
+		if (!cmd) {
+			cmd = { text: '', color: 0, channel: '' };
+			this.texts.push(cmd);
+		}
+
+		cmd.text = text;
+		cmd.color = color;
+		cmd.channel = channel;
+		this._textCount += 1;
+	}
+
+	/**
+	 * Display a table in the HUD, matching console.table() ergonomics.
+	 * Accepts a flat key/value object, an array of objects, or a map of rowKey -> object.
+	 */
+	addTable(data: DebugTableData, channel?: string): void;
+	addTable(title: string, data: DebugTableData, channel?: string): void;
+	addTable(
+		titleOrData: string | DebugTableData,
+		dataOrChannel?: DebugTableData | string,
+		maybeChannel?: string,
+	): void {
+		if (!this.enabled) return;
+
+		let title: string;
+		let data: DebugTableData;
+		let channel: string;
+
+		if (typeof titleOrData === 'string') {
+			title = titleOrData;
+			data = dataOrChannel as DebugTableData;
+			channel = maybeChannel ?? 'default';
+		} else {
+			title = '';
+			data = titleOrData;
+			channel = typeof dataOrChannel === 'string' ? dataOrChannel : 'default';
+		}
+
+		const cmd = this.acquireTable();
+		cmd.title = title;
+		cmd.channel = channel;
+		cmd.rows.length = 0;
+
+		if (Array.isArray(data)) {
+			cmd.kind = 'grid';
+			cmd.kvData = null;
+			for (let i = 0; i < data.length; i += 1) {
+				cmd.rows.push({ key: String(i), values: data[i] });
+			}
+			return;
+		}
+
+		const entries = Object.entries(data);
+		const isNestedGrid =
+			entries.length > 0 &&
+			entries.every(([, v]) => typeof v === 'object' && v !== null && !Array.isArray(v));
+
+		if (isNestedGrid) {
+			cmd.kind = 'grid';
+			cmd.kvData = null;
+			for (const [rowKey, rowValues] of entries) {
+				cmd.rows.push({ key: rowKey, values: rowValues as DebugTableRowData });
+			}
+		} else {
+			cmd.kind = 'kv';
+			cmd.kvData = data as DebugTableRowData;
+		}
+	}
+
+	/**
+	 * Append a row to a shared multi-column table within the current step.
+	 * Ideal inside a 4-wheel loop so FL/FR/RL/RR appear together in one table.
+	 */
+	addTableRow(title: string, rowKey: string, values: DebugTableRowData, channel = 'default'): void {
+		if (!this.enabled) return;
+
+		const mapKey = `${channel}\0${title}`;
+		let cmd = this.activeGridTables.get(mapKey);
+		if (!cmd) {
+			cmd = this.acquireTable();
+			cmd.title = title;
+			cmd.kind = 'grid';
+			cmd.kvData = null;
+			cmd.rows.length = 0;
+			cmd.channel = channel;
+			this.activeGridTables.set(mapKey, cmd);
+		}
+
+		cmd.rows.push({ key: rowKey, values });
+	}
+
+	private acquireTable(): DebugTableCommand {
+		let cmd = this.tables[this._tableCount];
+		if (!cmd) {
+			cmd = { title: '', kind: 'kv', kvData: null, rows: [], channel: '' };
+			this.tables.push(cmd);
+		}
+		this._tableCount += 1;
+		return cmd;
 	}
 }
