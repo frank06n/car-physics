@@ -2,6 +2,13 @@ import { Vector3, type Vector3Like as Vec3 } from 'three';
 
 export type WheelId = 'FL' | 'FR' | 'RL' | 'RR';
 
+export interface VehicleInput {
+	throttle: number;
+	brake: number;
+	handbrake: number;
+	steer: number;
+}
+
 export interface ChassisConfig {
 	/** Full dimensions in meters: width (X), height (Y), length (Z). */
 	width: number;
@@ -29,12 +36,27 @@ export interface WheelConfig {
 	suspensionRestLength: number;
 	/** Maximum upward travel from rest length (m). */
 	maxTravel: number;
-	/** Spring stiffness k (N/m) — used starting in Phase 2. */
+	/** Spring stiffness k (N/m)*/
 	stiffness: number;
-	/** Damper coefficient c (N·s/m) — used starting in Phase 2. */
+	/** Damper coefficient c (N·s/m) */
 	damping: number;
+	/** Inertia I (kg·m^2) - roughly {1/2 · m(wheel) · R^2}*/
+	inertia: number;
 	isSteerable: boolean;
 	isDriven: boolean;
+}
+
+export interface DrivetrainConfig {
+	/** Max drive torque T (N·m)*/
+	maxDriveTorque: number;
+	/** Max brake torque T (N·m)*/
+	maxBrakeTorque: number;
+	/** Front/rear brake bias */
+	frontRearBrakeBias: number;
+	/** Max steering angle (rad) */
+	maxSteerAngle: number;
+	/** Time to max steer from center (secs) */
+	fullSteerDuration: number;
 }
 
 export interface WheelState {
@@ -59,6 +81,7 @@ export interface WheelState {
 export interface VehicleConfig {
 	chassis: ChassisConfig;
 	wheels: [WheelConfig, WheelConfig, WheelConfig, WheelConfig];
+	drivetrain: DrivetrainConfig;
 }
 
 /**
@@ -85,6 +108,7 @@ export const DEFAULT_VEHICLE_CONFIG: VehicleConfig = {
 			maxTravel: 0.25,
 			stiffness: 25000,
 			damping: 3200,
+			inertia: 1.1,
 			isSteerable: true,
 			isDriven: false,
 		},
@@ -97,6 +121,7 @@ export const DEFAULT_VEHICLE_CONFIG: VehicleConfig = {
 			maxTravel: 0.25,
 			stiffness: 25000,
 			damping: 3200,
+			inertia: 1.1,
 			isSteerable: true,
 			isDriven: false,
 		},
@@ -109,6 +134,7 @@ export const DEFAULT_VEHICLE_CONFIG: VehicleConfig = {
 			maxTravel: 0.25,
 			stiffness: 25000,
 			damping: 3200,
+			inertia: 1.1,
 			isSteerable: false,
 			isDriven: true,
 		},
@@ -121,8 +147,16 @@ export const DEFAULT_VEHICLE_CONFIG: VehicleConfig = {
 			maxTravel: 0.25,
 			stiffness: 25000,
 			damping: 3200,
+			inertia: 1.1,
 			isSteerable: false,
 			isDriven: true,
 		},
 	],
+	drivetrain: {
+		maxDriveTorque: 4000,
+		maxBrakeTorque: 4200,
+		frontRearBrakeBias: 2.333, // 70/30
+		maxSteerAngle: 0.61, // 35deg
+		fullSteerDuration: 0.4,
+	},
 };

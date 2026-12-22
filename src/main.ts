@@ -11,6 +11,7 @@ import { VehicleChassis } from './physics/VehicleChassis';
 import { VehicleVisuals } from './objects/VehicleVisuals';
 import { DebugDraw } from './physics/DebugDraw';
 import { DebugDrawRenderer } from './rendering/DebugDrawRenderer';
+import type { VehicleInput } from './physics/VehicleTypes';
 
 async function main(): Promise<void> {
 	const viewport = document.querySelector<HTMLElement>('#viewport');
@@ -126,11 +127,18 @@ async function main(): Promise<void> {
 			debugDrawRenderer.setChannelEnabled('suspension', isSuspGizmoDown);
 			debugDrawRenderer.setChannelEnabled('tire', isTireGizmoDown);
 
+			const vehicleInput = {
+				throttle: input.isKeyDown('KeyW') ? 1 : 0,
+				brake: input.isKeyDown('KeyS') ? 1 : 0,
+				handbrake: input.isKeyDown('Space') ? 1 : 0,
+				steer: input.isKeyDown('KeyA') ? -1 : input.isKeyDown('KeyD') ? 1 : 0,
+			} as VehicleInput;
+
 			// Fixed-timestep physics loop
 			accumulator += dt;
 			while (accumulator >= FIXED_DT) {
 				debugDraw.clear();
-				vehicle.update(FIXED_DT);
+				vehicle.update(FIXED_DT, vehicleInput);
 				physicsWorld.step();
 				accumulator -= FIXED_DT;
 			}

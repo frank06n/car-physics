@@ -2,7 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import type { PhysicsWorld } from './PhysicsWorld';
 import type { WheelConfig, WheelState } from './VehicleTypes';
-import { Direction } from './Utils';
+import { VehicleTire } from './Utils';
 import type { DebugDraw } from './DebugDraw';
 
 /** Lateral tire-ground friction coefficient (asphalt ~0.9 - 1.1). */
@@ -62,16 +62,9 @@ export class TireSystem {
 		wheelStates: WheelState[],
 	): void {
 		// 1. Sum total normal load across all grounded wheels to compute load shares (w_i)
-		let totalNormalForce = 0;
-		for (let i = 0; i < wheelStates.length; i += 1) {
-			const state = wheelStates[i];
-			if (state.isGrounded && state.normalForce > 0) {
-				totalNormalForce += state.normalForce;
-			}
-		}
-
 		this.chassisRot.copy(rigidBody.rotation());
 		const totalMass = rigidBody.mass();
+        const totalNormalForce = VehicleTire.getTotalNormalForce(wheelStates);
 
 		for (let i = 0; i < wheelStates.length; i += 1) {
 			const config = wheelConfigs[i];
@@ -85,17 +78,13 @@ export class TireSystem {
 			}
 
 			// 2. Build orthogonal tangent basis (tireForward, tireRight) on the ground plane
-			this.tireForward
-				.copy(Direction.FORWARD)
-				.applyAxisAngle(Direction.UP, state.steerAngle)
-				.applyQuaternion(this.chassisRot);
-
-			const normalProjectionScale = -this.tireForward.dot(state.contactNormal);
-			this.tireForward.addScaledVector(state.contactNormal, normalProjectionScale);
-			if (this.tireForward.lengthSq() < 1e-6) {
-				continue;
-			}
-            this.tireForward.normalize();
+			const projectionSuccess = VehicleTire.getProjectedForward(
+				this.tireForward,
+				state.steerAngle,
+				this.chassisRot,
+				state.contactNormal,
+			);
+			if (!projectionSuccess) continue;
 			this.tireRight.crossVectors(this.tireForward, state.contactNormal).normalize();
 
 			// 3. Contact-patch velocity decomposed into longitudinal and lateral speeds

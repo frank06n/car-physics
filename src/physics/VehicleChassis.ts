@@ -2,10 +2,16 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3, type QuaternionLike, type Vector3Like as Vec3 } from 'three';
 import { COLLISION_GROUPS, packCollisionGroups, type PhysicsWorld } from './PhysicsWorld';
 import { SuspensionSystem } from './SuspensionSystem';
-import { DEFAULT_VEHICLE_CONFIG, type VehicleConfig, type WheelState } from './VehicleTypes';
+import {
+	DEFAULT_VEHICLE_CONFIG,
+	type VehicleConfig,
+	type VehicleInput,
+	type WheelState,
+} from './VehicleTypes';
 import { TireSystem } from './TireSystem';
 import type { DebugDraw } from './DebugDraw';
 import { Direction, Rotation } from './Utils';
+import { DrivetrainSystem } from './DrivetrainSystem';
 
 export class VehicleChassis {
 	readonly config: VehicleConfig;
@@ -15,6 +21,7 @@ export class VehicleChassis {
 
 	private readonly suspension: SuspensionSystem;
 	private readonly tires: TireSystem;
+	private readonly drivetrain: DrivetrainSystem;
 
 	constructor(
 		physicsWorld: PhysicsWorld,
@@ -67,15 +74,26 @@ export class VehicleChassis {
 		// 5. Subsystems
 		this.suspension = new SuspensionSystem(physicsWorld, config.wheels.length, debugDraw);
 		this.tires = new TireSystem(physicsWorld, debugDraw);
+		this.drivetrain = new DrivetrainSystem(physicsWorld, debugDraw);
 	}
 
 	/** Called once per fixed physics step, BEFORE physicsWorld.step(). */
-	update(dt: number): void {
+	update(dt: number, input: VehicleInput): void {
 		// Phase 2: Suspension contact & normal load
 		this.suspension.update(dt, this.rigidBody, this.config.wheels, this.wheelStates);
 
-		// Phase 3+: Tire-ground contact forces & rolling dynamics plug in right here
+		// Phase 3: Tire-ground contact forces & rolling dynamics plug in right here
 		this.tires.update(dt, this.rigidBody, this.config.wheels, this.wheelStates);
+
+		// Phase 4
+		this.drivetrain.update(
+			dt,
+			this.rigidBody,
+			this.config.wheels,
+			this.config.drivetrain,
+			this.wheelStates,
+			input,
+		);
 	}
 
 	/** Teleport the chassis to a spawn pose and clear velocities & wheel states. */
