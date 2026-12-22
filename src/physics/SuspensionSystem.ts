@@ -3,6 +3,7 @@ import { Quaternion, Vector3 } from 'three';
 import type { PhysicsWorld } from './PhysicsWorld';
 import type { WheelConfig, WheelState } from './VehicleTypes';
 import type { DebugDraw } from './DebugDraw';
+import { Direction } from './Utils';
 
 /** Start sphere cast slightly above the mount so hard bottom-outs don't start overlapping ground. */
 const CAST_START_OFFSET = 0.2;
@@ -26,7 +27,6 @@ export class SuspensionSystem {
 	private readonly chassisUp = new Vector3();
 	private readonly wheelMountWorld = new Vector3();
 	private readonly castOrigin = new Vector3();
-	private readonly contactNormal = new Vector3();
 	private readonly impulse = new Vector3();
 	private readonly hubWorld = new Vector3();
 
@@ -53,8 +53,8 @@ export class SuspensionSystem {
 	): void {
 		this.chassisPos.copy(rigidBody.translation());
 		this.chassisRot.copy(rigidBody.rotation());
-		this.chassisDown.set(0, -1, 0).applyQuaternion(this.chassisRot);
-		this.chassisUp.copy(this.chassisDown).negate();
+		this.chassisUp.copy(Direction.UP).applyQuaternion(this.chassisRot);
+		this.chassisDown.copy(this.chassisUp).negate();
 
 		for (let i = 0; i < wheelStates.length; i += 1) {
 			const config = wheelConfigs[i];
@@ -112,12 +112,11 @@ export class SuspensionSystem {
 			const strutForce = Math.max(0, springForce + dampingForce + bumpStopForce);
 
 			// Project strut force onto ground normal so suspension never creates artificial side grip
-			this.contactNormal.set(hit.normal.x, hit.normal.y, hit.normal.z);
-			const alignment = Math.max(0, this.chassisUp.dot(this.contactNormal));
+			const alignment = Math.max(0, this.chassisUp.dot(hit.normal));
 			const normalForce = strutForce * alignment;
 
 			if (normalForce > 0) {
-				this.impulse.copy(this.contactNormal).multiplyScalar(normalForce * dt);
+				this.impulse.copy(hit.normal).multiplyScalar(normalForce * dt);
 				rigidBody.applyImpulseAtPoint(this.impulse, this.wheelMountWorld, true);
 			}
 

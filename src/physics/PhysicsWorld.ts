@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { HeightfieldData } from '../terrain/HeightmapTerrain';
+import { Rotation } from './Utils';
 
 export const COLLISION_GROUPS = {
 	WORLD: 0x0001,
@@ -26,7 +27,6 @@ export class PhysicsWorld {
 	readonly fixedDt: number;
 
 	private readonly ballCache = new Map<number, RAPIER.Ball>();
-	private readonly identityRotation = { x: 0, y: 0, z: 0, w: 1 };
 
 	private constructor(world: RAPIER.World, fixedDt: number) {
 		this.world = world;
@@ -128,7 +128,7 @@ export class PhysicsWorld {
 
 		const hit = this.world.castShape(
 			origin,
-			this.identityRotation,
+			Rotation.IDENTITY,
 			direction,
 			ball,
 			0, // targetDistance: report contact when touching

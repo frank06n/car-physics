@@ -5,6 +5,7 @@ import { SuspensionSystem } from './SuspensionSystem';
 import { DEFAULT_VEHICLE_CONFIG, type VehicleConfig, type WheelState } from './VehicleTypes';
 import { TireSystem } from './TireSystem';
 import type { DebugDraw } from './DebugDraw';
+import { Direction, Rotation } from './Utils';
 
 export class VehicleChassis {
 	readonly config: VehicleConfig;
@@ -42,12 +43,7 @@ export class VehicleChassis {
 
 		// 3. Cuboid collider (Rapier takes half-extents)
 		const colliderDesc = RAPIER.ColliderDesc.cuboid(width / 2, height / 2, length / 2)
-			.setMassProperties(
-				mass,
-				centerOfMassOffset,
-				{ x: ix, y: iy, z: iz },
-				{ x: 0, y: 0, z: 0, w: 1 },
-			)
+			.setMassProperties(mass, centerOfMassOffset, { x: ix, y: iy, z: iz }, Rotation.IDENTITY)
 			.setFriction(friction)
 			.setRestitution(restitution)
 			.setCollisionGroups(packCollisionGroups(COLLISION_GROUPS.CHASSIS, COLLISION_GROUPS.ALL));
@@ -61,7 +57,7 @@ export class VehicleChassis {
 			compressionVelocity: 0,
 			isGrounded: false,
 			contactPoint: new Vector3(),
-			contactNormal: new Vector3(0, 1, 0),
+			contactNormal: new Vector3().copy(Direction.UP),
 			normalForce: 0,
 			steerAngle: 0,
 			spinAngle: 0,
