@@ -3,6 +3,8 @@ import { Vector3, type QuaternionLike, type Vector3Like as Vec3 } from 'three';
 import { COLLISION_GROUPS, packCollisionGroups, type PhysicsWorld } from './PhysicsWorld';
 import { SuspensionSystem } from './SuspensionSystem';
 import { DEFAULT_VEHICLE_CONFIG, type VehicleConfig, type WheelState } from './VehicleTypes';
+import { TireSystem } from './TireSystem';
+import type { DebugDraw } from './DebugDraw';
 
 export class VehicleChassis {
 	readonly config: VehicleConfig;
@@ -11,11 +13,13 @@ export class VehicleChassis {
 	readonly wheelStates: WheelState[];
 
 	private readonly suspension: SuspensionSystem;
+	private readonly tires: TireSystem;
 
 	constructor(
 		physicsWorld: PhysicsWorld,
 		spawnPosition: Vec3,
 		config: VehicleConfig = DEFAULT_VEHICLE_CONFIG,
+		debugDraw?: DebugDraw,
 	) {
 		this.config = config;
 
@@ -65,7 +69,8 @@ export class VehicleChassis {
 		}));
 
 		// 5. Subsystems
-		this.suspension = new SuspensionSystem(physicsWorld, config.wheels.length);
+		this.suspension = new SuspensionSystem(physicsWorld, config.wheels.length, debugDraw);
+		this.tires = new TireSystem(physicsWorld, debugDraw);
 	}
 
 	/** Called once per fixed physics step, BEFORE physicsWorld.step(). */
@@ -74,6 +79,7 @@ export class VehicleChassis {
 		this.suspension.update(dt, this.rigidBody, this.config.wheels, this.wheelStates);
 
 		// Phase 3+: Tire-ground contact forces & rolling dynamics plug in right here
+		this.tires.update(dt, this.rigidBody, this.config.wheels, this.wheelStates);
 	}
 
 	/** Teleport the chassis to a spawn pose and clear velocities & wheel states. */
@@ -90,6 +96,7 @@ export class VehicleChassis {
 		this.rigidBody.wakeUp();
 
 		this.suspension.reset();
+		this.tires.reset();
 		for (const state of this.wheelStates) {
 			state.isGrounded = false;
 			state.compression = 0;

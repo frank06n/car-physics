@@ -2,6 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { Quaternion, Vector3 } from 'three';
 import type { PhysicsWorld } from './PhysicsWorld';
 import type { WheelConfig, WheelState } from './VehicleTypes';
+import type { DebugDraw } from './DebugDraw';
 
 /** Start sphere cast slightly above the mount so hard bottom-outs don't start overlapping ground. */
 const CAST_START_OFFSET = 0.2;
@@ -15,6 +16,7 @@ const BUMP_STOP_STIFFNESS_MULTIPLIER = 4;
  */
 export class SuspensionSystem {
 	private readonly physicsWorld: PhysicsWorld;
+	private readonly debugDraw?: DebugDraw;
 	private readonly prevCompressions: number[];
 
 	// Pre-allocated scratch math objects (zero per-step allocations at 120 Hz)
@@ -26,9 +28,11 @@ export class SuspensionSystem {
 	private readonly castOrigin = new Vector3();
 	private readonly contactNormal = new Vector3();
 	private readonly impulse = new Vector3();
+	private readonly hubWorld = new Vector3();
 
-	constructor(physicsWorld: PhysicsWorld, wheelCount: number) {
+	constructor(physicsWorld: PhysicsWorld, wheelCount: number, debugDraw?: DebugDraw) {
 		this.physicsWorld = physicsWorld;
+		this.debugDraw = debugDraw;
 		this.prevCompressions = new Array<number>(wheelCount).fill(0);
 	}
 
@@ -73,6 +77,16 @@ export class SuspensionSystem {
 			);
 
 			if (hit === null) {
+				this.debugDraw?.addRay(
+					this.castOrigin,
+					this.chassisDown,
+					maxCastDistance,
+					0x888888,
+					'suspension',
+				);
+				this.hubWorld.copy(this.castOrigin).addScaledVector(this.chassisDown, maxCastDistance);
+				this.debugDraw?.addSphere(this.hubWorld, config.radius, 0x555555, 'suspension');
+
 				this.clearGroundedState(i, state);
 				continue;
 			}
@@ -105,6 +119,27 @@ export class SuspensionSystem {
 			if (normalForce > 0) {
 				this.impulse.copy(this.contactNormal).multiplyScalar(normalForce * dt);
 				rigidBody.applyImpulseAtPoint(this.impulse, this.wheelMountWorld, true);
+			}
+
+			if (this.debugDraw) {
+				this.hubWorld.copy(this.castOrigin).addScaledVector(this.chassisDown, hit.distance);
+				this.debugDraw.addRay(
+					this.castOrigin,
+					this.chassisDown,
+					hit.distance,
+					0x00e5ff,
+					'suspension',
+				);
+				this.debugDraw.addSphere(this.hubWorld, config.radius, 0x00e5ff, 'suspension');
+				this.debugDraw.addPoint(state.contactPoint, 0.14, 0xffea00, 'suspension');
+				this.debugDraw.addVector(
+					this.wheelMountWorld,
+					state.contactNormal,
+					normalForce * 0.0004, // ~2943 N -> ~1.18 m arrow
+					0x44ff66,
+					undefined,
+					'suspension',
+				);
 			}
 
 			state.isGrounded = true;

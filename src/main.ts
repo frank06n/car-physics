@@ -9,6 +9,8 @@ import { Game } from './core/Game';
 import { PhysicsWorld } from './physics/PhysicsWorld';
 import { VehicleChassis } from './physics/VehicleChassis';
 import { VehicleVisuals } from './objects/VehicleVisuals';
+import { DebugDraw } from './physics/DebugDraw';
+import { DebugDrawRenderer } from './rendering/DebugDrawRenderer';
 
 async function main(): Promise<void> {
 	const viewport = document.querySelector<HTMLElement>('#viewport');
@@ -31,6 +33,8 @@ async function main(): Promise<void> {
 	let vehicle: VehicleChassis;
 	let vehicleVisuals: VehicleVisuals;
 	let thirdPersonCamera: ThirdPersonCamera;
+	let debugDraw: DebugDraw;
+	let debugDrawRenderer: DebugDrawRenderer;
 
 	try {
 		physicsWorld = await PhysicsWorld.create(FIXED_DT);
@@ -47,11 +51,19 @@ async function main(): Promise<void> {
 		cube.placeOnGround(0, 0, terrain.getHeightAt(0, 0));
 		app.scene.add(cube.mesh);
 
+		debugDraw = new DebugDraw();
+		debugDrawRenderer = new DebugDrawRenderer(app.scene, { overlay: true });
+
 		const spawnX = 8;
 		const spawnZ = 0;
 		const spawnY = terrain.getHeightAt(spawnX, spawnZ) + 4;
 
-		vehicle = new VehicleChassis(physicsWorld, { x: spawnX, y: spawnY, z: spawnZ });
+		vehicle = new VehicleChassis(
+			physicsWorld,
+			{ x: spawnX, y: spawnY, z: spawnZ },
+			undefined,
+			debugDraw,
+		);
 		vehicle.reset({ x: spawnX, y: spawnY, z: spawnZ }, 0.25, 0.1);
 
 		vehicleVisuals = new VehicleVisuals(vehicle.config);
@@ -108,9 +120,16 @@ async function main(): Promise<void> {
 			}
 			wasViewDown = isViewDown;
 
+			const isSuspGizmoDown = input.isKeyDown('Digit1');
+			const isTireGizmoDown = input.isKeyDown('Digit2');
+
+			debugDrawRenderer.setChannelEnabled('suspension', isSuspGizmoDown);
+			debugDrawRenderer.setChannelEnabled('tire', isTireGizmoDown);
+
 			// Fixed-timestep physics loop
 			accumulator += dt;
 			while (accumulator >= FIXED_DT) {
+				debugDraw.clear();
 				vehicle.update(FIXED_DT);
 				physicsWorld.step();
 				accumulator -= FIXED_DT;
@@ -123,6 +142,7 @@ async function main(): Promise<void> {
 				vehicle.config.wheels,
 				vehicle.wheelStates,
 			);
+			debugDrawRenderer.sync(debugDraw);
 
 			// 3rd-person mouse orbit (works via pointer lock OR left-click drag)
 			const mouse = input.getMouse();
