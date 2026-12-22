@@ -25,6 +25,9 @@ export class PhysicsWorld {
 	readonly world: RAPIER.World;
 	readonly fixedDt: number;
 
+	private readonly ballCache = new Map<number, RAPIER.Ball>();
+	private readonly identityRotation = { x: 0, y: 0, z: 0, w: 1 };
+
 	private constructor(world: RAPIER.World, fixedDt: number) {
 		this.world = world;
 		this.fixedDt = fixedDt;
@@ -97,6 +100,61 @@ export class PhysicsWorld {
 				x: hit.normal.x,
 				y: hit.normal.y,
 				z: hit.normal.z,
+			},
+		};
+	}
+
+	/**
+	 * Cast a sphere of the given radius along a unit direction vector.
+	 * Defaults to hitting only COLLISION_GROUPS.WORLD so sweeps ignore the car chassis.
+	 *
+	 * Note: `distance` is how far the sphere center traveled before touching the ground
+	 * (i.e. suspension length L directly, with no radius subtraction needed).
+	 */
+	castSphere(
+		origin: { x: number; y: number; z: number },
+		direction: { x: number; y: number; z: number },
+		radius: number,
+		maxDistance: number,
+		excludeRigidBody?: RAPIER.RigidBody,
+	): RaycastHit | null {
+		let ball = this.ballCache.get(radius);
+		if (!ball) {
+			ball = new RAPIER.Ball(radius);
+			this.ballCache.set(radius, ball);
+		}
+
+		const filterGroups = packCollisionGroups(COLLISION_GROUPS.ALL, COLLISION_GROUPS.WORLD);
+
+		const hit = this.world.castShape(
+			origin,
+			this.identityRotation,
+			direction,
+			ball,
+			0, // targetDistance: report contact when touching
+			maxDistance,
+			true, // stopAtPenetration: report immediate hit (timeOfImpact = 0) if already overlapping
+			undefined,
+			filterGroups,
+			undefined,
+			excludeRigidBody,
+		);
+
+		if (!hit) {
+			return null;
+		}
+
+		return {
+			distance: hit.time_of_impact,
+			point: {
+				x: hit.witness1.x,
+				y: hit.witness1.y,
+				z: hit.witness1.z,
+			},
+			normal: {
+				x: hit.normal1.x,
+				y: hit.normal1.y,
+				z: hit.normal1.z,
 			},
 		};
 	}

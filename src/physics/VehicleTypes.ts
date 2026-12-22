@@ -1,8 +1,4 @@
-export interface Vec3 {
-	x: number;
-	y: number;
-	z: number;
-}
+import { Vector3, type Vector3Like as Vec3 } from 'three';
 
 export type WheelId = 'FL' | 'FR' | 'RL' | 'RR';
 
@@ -48,8 +44,8 @@ export interface WheelState {
 	/** Compression rate d(compression)/dt (m/s). */
 	compressionVelocity: number;
 	isGrounded: boolean;
-	contactPoint: Vec3;
-	contactNormal: Vec3;
+	contactPoint: Vector3;
+	contactNormal: Vector3;
 	/** Vertical normal load F_z (N). */
 	normalForce: number;
 	/** Steering angle around chassis +Y (rad). */

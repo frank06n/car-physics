@@ -1,11 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { Vector3, type QuaternionLike, type Vector3Like as Vec3 } from 'three';
 import { COLLISION_GROUPS, packCollisionGroups, type PhysicsWorld } from './PhysicsWorld';
-import {
-	DEFAULT_VEHICLE_CONFIG,
-	type Vec3,
-	type VehicleConfig,
-	type WheelState,
-} from './VehicleTypes';
+import { SuspensionSystem } from './SuspensionSystem';
+import { DEFAULT_VEHICLE_CONFIG, type VehicleConfig, type WheelState } from './VehicleTypes';
 
 export class VehicleChassis {
 	readonly config: VehicleConfig;
@@ -13,14 +10,13 @@ export class VehicleChassis {
 	readonly collider: RAPIER.Collider;
 	readonly wheelStates: WheelState[];
 
-	private readonly physicsWorld: PhysicsWorld;
+	private readonly suspension: SuspensionSystem;
 
 	constructor(
 		physicsWorld: PhysicsWorld,
 		spawnPosition: Vec3,
 		config: VehicleConfig = DEFAULT_VEHICLE_CONFIG,
 	) {
-		this.physicsWorld = physicsWorld;
 		this.config = config;
 
 		const { width, height, length, mass, centerOfMassOffset, friction, restitution } =
@@ -54,38 +50,34 @@ export class VehicleChassis {
 
 		this.collider = physicsWorld.world.createCollider(colliderDesc, this.rigidBody);
 
-		// 4. Initialize per-wheel runtime state (ready for Phase 2+)
+		// 4. Initialize per-wheel runtime state
 		this.wheelStates = config.wheels.map((wheel) => ({
 			id: wheel.id,
 			compression: 0,
 			compressionVelocity: 0,
 			isGrounded: false,
-			contactPoint: { x: 0, y: 0, z: 0 },
-			contactNormal: { x: 0, y: 1, z: 0 },
+			contactPoint: new Vector3(),
+			contactNormal: new Vector3(0, 1, 0),
 			normalForce: 0,
 			steerAngle: 0,
 			spinAngle: 0,
 			angularVelocity: 0,
 		}));
+
+		// 5. Subsystems
+		this.suspension = new SuspensionSystem(physicsWorld, config.wheels.length);
 	}
 
-	/**
-	 * Called once per fixed physics step, BEFORE physicsWorld.step().
-	 * Phase 1: Chassis is driven purely by Rapier gravity and terrain collisions.
-	 * Phase 2+: Cast suspension rays, compute spring-damper & tire forces, and apply them here.
-	 */
-	update(_dt: number): void {
-		// Provision for next steps:
-		// 1. Update each wheel's suspension raycast via this.physicsWorld.castRay(..., this.rigidBody)
-		// 2. Compute spring-damper force F_s = -k * x - c * v
-		// 3. Update wheel rotational dynamics & tire slip forces
-		// 4. Apply net forces at wheel contact / attachment points on this.rigidBody
-		void this.physicsWorld;
+	/** Called once per fixed physics step, BEFORE physicsWorld.step(). */
+	update(dt: number): void {
+		// Phase 2: Suspension contact & normal load
+		this.suspension.update(dt, this.rigidBody, this.config.wheels, this.wheelStates);
+
+		// Phase 3+: Tire-ground contact forces & rolling dynamics plug in right here
 	}
 
-	/** Teleport the chassis to a spawn pose and clear velocities (useful for drop tests). */
+	/** Teleport the chassis to a spawn pose and clear velocities & wheel states. */
 	reset(position: Vec3, rollRadians = 0, pitchRadians = 0): void {
-		// Build a small X-then-Z tilt quaternion so drop tests demonstrate roll & pitch response
 		const cx = Math.cos(pitchRadians * 0.5);
 		const sx = Math.sin(pitchRadians * 0.5);
 		const cz = Math.cos(rollRadians * 0.5);
@@ -96,6 +88,17 @@ export class VehicleChassis {
 		this.rigidBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
 		this.rigidBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
 		this.rigidBody.wakeUp();
+
+		this.suspension.reset();
+		for (const state of this.wheelStates) {
+			state.isGrounded = false;
+			state.compression = 0;
+			state.compressionVelocity = 0;
+			state.normalForce = 0;
+			state.steerAngle = 0;
+			state.spinAngle = 0;
+			state.angularVelocity = 0;
+		}
 	}
 
 	/** Apply an instantaneous world-space impulse (handy for testing collision response). */
@@ -108,12 +111,10 @@ export class VehicleChassis {
 	}
 
 	getPosition(): Vec3 {
-		const t = this.rigidBody.translation();
-		return { x: t.x, y: t.y, z: t.z };
+		return this.rigidBody.translation();
 	}
 
-	getRotation(): { x: number; y: number; z: number; w: number } {
-		const r = this.rigidBody.rotation();
-		return { x: r.x, y: r.y, z: r.z, w: r.w };
+	getRotation(): QuaternionLike {
+		return this.rigidBody.rotation();
 	}
 }
